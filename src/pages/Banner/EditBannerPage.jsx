@@ -1,0 +1,318 @@
+import {
+  useEffect,
+  useState,
+} from "react";
+
+import {
+  useNavigate,
+  useParams,
+} from "react-router-dom";
+
+import {
+  getBannerById,
+  updateBanner,
+} from "../../services/bannerService";
+
+import {
+  uploadImage,
+} from "../../services/uploadService";
+import { toast } from "react-toastify";
+import { ArrowLeft, Save, Image as ImageIcon, Upload, RefreshCw } from "lucide-react";
+
+const EditBannerPage = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [formData, setFormData] = useState({
+    title: "",
+    imageUrl: "",
+    publicId: "",
+  });
+
+  // =========================
+  // Load Banner
+  // =========================
+
+useEffect(() => {
+  const loadBanner = async () => {
+    try {
+      const response = await getBannerById(id);
+      const banner = response.data;
+
+      setFormData({
+        title: banner.title || "",
+        imageUrl: banner.imageUrl || "",
+        publicId: banner.publicId || "",
+      });
+    } catch (error) {
+      console.error(error);
+      toast.error("Failed to load banner");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  loadBanner();
+}, [id]);
+ 
+
+  // =========================
+  // Input Change
+  // =========================
+
+  const handleChange = (e) => {
+    setFormData((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+  };
+
+  // =========================
+  // Upload New Image
+  // =========================
+
+ const handleImageUpload = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  try {
+    setUploading(true);
+
+    const response = await uploadImage(file);
+
+    setFormData((prev) => ({
+      ...prev,
+      imageUrl: response.data.imageUrl,
+      publicId: response.data.publicId,
+    }));
+
+    toast.success("Image uploaded successfully");
+  } catch (error) {
+    console.error(error);
+    toast.error("Image upload failed");
+  } finally {
+    setUploading(false);
+  }
+};
+  // =========================
+  // Submit
+  // =========================
+const handleSubmit = async (e) => {
+  e.preventDefault();
+
+  if (!formData.title.trim()) {
+    toast.error("Banner title is required");
+    return;
+  }
+
+  try {
+    setSaving(true);
+
+    await updateBanner(id, formData);
+
+    toast.success("Banner Updated Successfully");
+
+    navigate("/admin/banner");
+  } catch (error) {
+    console.error(error);
+
+    toast.error(
+      error?.response?.data?.message ||
+        "Failed to update banner"
+    );
+  } finally {
+    setSaving(false);
+  }
+}
+  if (loading) {
+    return (
+      <div className="text-center py-10 text-lg text-gray-500">
+        Loading Banner...
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6">
+      {/* Heading with back button */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+        <h1 className="text-2xl sm:text-3xl font-bold text-gray-800">
+          Edit Banner
+        </h1>
+        <button
+          onClick={() => navigate("/admin/banner")}
+          className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-800 transition-colors text-sm font-medium"
+        >
+          <ArrowLeft size={18} />
+          Back to List
+        </button>
+      </div>
+
+      {/* Card */}
+      <div className="bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+        {/* Header with gradient */}
+        <div className="bg-gradient-to-r from-[#12A594] to-[#0E6B73] px-6 py-4">
+          <h2 className="text-white text-lg font-semibold flex items-center gap-2">
+            <ImageIcon className="w-5 h-5" />
+            Edit Banner Details
+          </h2>
+          <p className="text-[#12A594]/80 text-sm mt-1">
+            Update your banner information
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          <div className="p-6 sm:p-8">
+            {/* Title */}
+            <div className="mb-6">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <span className="flex items-center gap-2">
+                  Banner Title <span className="text-red-500">*</span>
+                </span>
+              </label>
+              <input
+                type="text"
+                name="title"
+                value={formData.title}
+                onChange={handleChange}
+                placeholder="Enter banner title"
+                className="
+                  w-full sm:max-w-[600px] h-[44px]
+                  border-2 border-gray-200 rounded-lg px-3 text-sm
+                  outline-none transition-all duration-200
+                  bg-gray-50 hover:bg-white
+                  focus:border-[#12A594] focus:ring-2 focus:ring-[#12A594]/20
+                "
+              />
+              <p className="text-xs text-gray-400 mt-1.5">
+                e.g., Summer Sale, New Collection, Special Offer
+              </p>
+            </div>
+
+            {/* Current Image */}
+            {formData.imageUrl && (
+              <div className="mb-6">
+                <label className="block text-sm font-semibold text-gray-700 mb-2">
+                  <span className="flex items-center gap-2">
+                    <ImageIcon size={16} className="text-[#12A594]" />
+                    Current Banner
+                  </span>
+                </label>
+                <div className="relative inline-block">
+                  <img
+                    src={formData.imageUrl}
+                    alt="Current Banner"
+                    className="w-full sm:w-[300px] h-[150px] object-cover rounded-lg border-2 border-gray-200 shadow-sm"
+                  />
+                  <span className="absolute top-2 right-2 bg-[#12A594] text-white text-xs px-2 py-1 rounded-full">
+                    Current
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* Upload New Image */}
+            <div className="mb-6">
+              <label className="block text-sm font-semibold text-gray-700 mb-2">
+                <span className="flex items-center gap-2">
+                  <Upload size={16} className="text-[#12A594]" />
+                  Change Image
+                </span>
+              </label>
+              <div className="relative">
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="
+                    w-full sm:w-auto text-sm text-gray-500
+                    file:mr-4 file:py-2.5 file:px-4
+                    file:rounded-lg file:border-0
+                    file:text-sm file:font-medium
+                    file:bg-[#12A594] file:text-white
+                    hover:file:bg-[#0E6B73]
+                    file:cursor-pointer
+                    transition-all duration-200
+                    cursor-pointer
+                    bg-gray-50 rounded-lg border-2 border-gray-200
+                    p-2
+                  "
+                />
+              </div>
+              {uploading && (
+                <div className="mt-2 flex items-center gap-2 text-sm text-[#12A594]">
+                  <svg className="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                  </svg>
+                  Uploading image...
+                </div>
+              )}
+              <p className="text-xs text-gray-400 mt-1.5">
+                Recommended: JPG, PNG, or WebP (Max 5MB). Leave empty to keep current image.
+              </p>
+            </div>
+
+            {/* Form hint */}
+            <div className="mb-6 p-4 bg-[#12A594]/10 rounded-lg border border-[#12A594]/20">
+              <p className="text-sm text-[#12A594] flex items-start gap-2">
+                <span className="text-[#12A594] font-bold">ℹ️</span>
+                <span>Fields marked with <span className="text-red-500 font-medium">*</span> are required. Upload a new image only if you want to change the current one.</span>
+              </p>
+            </div>
+
+            {/* Buttons */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                type="submit"
+                disabled={saving || uploading}
+                className="
+                  inline-flex items-center justify-center gap-2
+                  bg-[#12A594] hover:bg-[#0E6B73]
+                  text-white font-medium px-6 py-2.5 rounded-lg
+                  disabled:opacity-60 disabled:cursor-not-allowed
+                  transition-all duration-200 shadow-md hover:shadow-lg
+                  min-w-[140px]
+                "
+              >
+                {saving ? (
+                  <>
+                    <svg className="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <Save size={18} />
+                    Update Banner
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate("/admin/banner")}
+                className="
+                  inline-flex items-center justify-center gap-2
+                  bg-gray-100 hover:bg-gray-200
+                  text-gray-700 font-medium px-6 py-2.5 rounded-lg
+                  transition-all duration-200
+                  border border-gray-300
+                "
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default EditBannerPage;
